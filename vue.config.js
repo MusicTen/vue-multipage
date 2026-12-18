@@ -1,4 +1,3 @@
-// const UglifyJsPlugin = require('uglifyjs-webpack-plugin')
 // 打包分析工具，可选用
 // const BundleAnalyzerPlugin = require('webpack-bundle-analyzer').BundleAnalyzerPlugin;
 
@@ -10,7 +9,7 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production'
 // 统一配置多页
 const pages = {}
 glob.sync('./src/pages/**/main.js').forEach(filePath => {
-  let chunk = filePath.split('./src/pages/')[1].split('/main.js')[0]
+  let chunk = filePath.split('src/pages/')[1].split('/main.js')[0]
   pages[chunk] = {
     entry: filePath,
     template: `public/${chunk}.html`,
@@ -48,16 +47,6 @@ module.exports = {
     })
   },
   configureWebpack: config => {
-    // const plugins = [
-    //   new UglifyJsPlugin({
-    //     uglifyOptions: {
-    //       compress: {
-    //         drop_console: true
-    //       }
-    //     },
-    //     sourceMap: true
-    //   })
-    // ]
     // splitChunk 配置
     const splitChunksConfig = {
       cacheGroups: {
@@ -102,39 +91,13 @@ module.exports = {
       // config.optimization.splitChunks = splitChunksConfig
     }
     if (IS_PRODUCTION) {
-      config.optimization = {
-        minimizer: [
-          compiler => {
-            const TerserPlugin = require('terser-webpack-plugin')
-            new TerserPlugin({
-              parallel: 4, // 并行打包
-              sourceMap: !IS_PRODUCTION,
-              terserOptions: {
-                ecma: undefined,
-                warnings: false,
-                parse: {},
-                compress: {
-                  drop_debugger: !IS_PRODUCTION,
-                  drop_console: !IS_PRODUCTION
-                },
-                mangle: true, // Note `mangle.properties` is `false` by default.
-                module: false,
-                output: null,
-                toplevel: false,
-                nameCache: null,
-                ie8: false,
-                keep_classnames: undefined,
-                keep_fnames: false,
-                safari10: false
-              }
-            }).apply(compiler)
-          }
-        ],
-        // 分割、提供公共代码
-        splitChunks: {
-          cacheGroups: splitChunksConfig.cacheGroups
-        }
-      }
+      config.optimization.minimizer = [
+        new (require('terser-webpack-plugin'))({
+          terserOptions: { compress: { drop_debugger: false, drop_console: false } }
+        }),
+        ...config.optimization.minimizer.slice(1)
+      ]
+      config.optimization.splitChunks = splitChunksConfig
       config.output.filename = 'js/[name].[contenthash:8].js' // contenthash hash chunkhash
       config.output.chunkFilename = 'js/[name].[contenthash:8].js'
     }

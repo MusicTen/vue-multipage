@@ -1,13 +1,16 @@
 /* eslint-disable no-undef */
 // import * as PIXI from 'pixi.js'
-import { Sprite, Application, AnimatedSprite, Loader, utils, Text, Container } from 'pixi.js-legacy'
-// let { Sprite, Application, AnimatedSprite, Loader, utils, Text, Container } = PIXI
+import { Sprite, Application, AnimatedSprite, Loader, Spritesheet, Text, Container } from 'pixi.js-legacy'
+// let { Sprite, Application, AnimatedSprite, Loader, Spritesheet, Text, Container } = PIXI
 
 const width = window.innerWidth
 const height = window.innerHeight
 const devicePixelRatio = window.devicePixelRatio || 1
 const ICON_NUM = 50
-let shared = Loader.shared
+
+function loadedTexture(resource) {
+  return resource && !resource.error && resource.texture?.valid ? resource.texture : null
+}
 
 class PixiApp {
   movieClips = []
@@ -16,7 +19,6 @@ class PixiApp {
   props
   // eslint-disable-next-line no-unused-vars
   constructor(options) {
-    console.log(options)
     this.props = options || []
     let app = new Application({
       // antialias: true,
@@ -40,8 +42,7 @@ class PixiApp {
   }
   removeApp() {
     this.app.destroy()
-    // shared.destroy()
-    shared.resources = {}
+    this.app = null
   }
   // 加载彩带资源
   resArr = [
@@ -52,37 +53,42 @@ class PixiApp {
     { name: 'ribbon5', url: require('@/assets/img/ani/ribbon5.png') }
   ]
   loadRes() {
-    shared.add(this.resArr).load(this.setup.bind(this))
+    new Loader().add(this.resArr).load(this.setup.bind(this))
   }
-  setup() {
-    utils.clearTextureCache()
+  setup(loader, resources) {
+    if (!this.app) return
     for (let i = 0; i <= ICON_NUM; i++) {
-      let random = Math.ceil(Math.random() * this.resArr.length)
+      let random = Math.floor(Math.random() * this.resArr.length) + 1
       let imgUrl = 'ribbon' + random
-      let img = new Sprite(shared.resources[imgUrl].texture)
+      const texture = loadedTexture(resources[imgUrl])
+      if (!texture) continue
+      let img = new Sprite(texture)
       img.scale.set(0.7)
       this.app.stage.addChild(img)
       this.ribbonInit(img)
       this.downList.push(img)
     }
   }
-  createBubble(resources, { id, num }) {
-    let halo = this.createHalo(resources)
-    let bubble = new Sprite(resources['bubble'].texture)
-    let prop = new Sprite(resources[id].texture)
-    // new TextStyle()
-    let text = new Text(`x${num}`, {
+  createBubble(resources, { id, num, label }) {
+    const bubble = new Container()
+    const halo = this.createHalo(resources)
+    const texture = loadedTexture(resources[id])
+    const prop = texture ? new Sprite(texture) : new Text(label, { fill: '#FFFFFF', fontSize: 24 })
+    const text = new Text(`x${num}`, {
       fill: '#F03E6B',
       strokeThickness: 5,
       fontSize: 32,
       fontWeight: 'bold',
       stroke: '#FFFFFF'
     })
-    text.x = bubble.width - 30
-    text.y = bubble.height - 50
-    this.centerChildren(bubble, prop)
-    this.centerChildren(bubble, halo)
-    bubble.addChild(text)
+    const background = loadedTexture(resources.bubble)
+    if (background) bubble.addChild(new Sprite(background))
+    for (const child of [prop, halo, text]) {
+      if (!child) continue
+      child.anchor.set(0.5)
+      child.position.set(72, child === text ? 142 : 72)
+      bubble.addChild(child)
+    }
     return bubble
   }
   ribbonInit(img) {
@@ -127,10 +133,12 @@ class PixiApp {
     })
   }
   createTitle(resources) {
-    let title = new Sprite(resources['title'].texture)
-    title.scale.set(0.5)
+    const texture = loadedTexture(resources.title)
+    if (!texture) return
+    let title = new Sprite(texture)
+    title.scale.set(Math.min(0.5, (width - 32) / title.width))
     title.x = (width - title.width) >> 1
-    title.y = (height >> 1) - 200
+    title.y = Math.max(12, (height >> 1) - 200)
     this.app.stage.addChildAt(title, 0)
   }
   loadFrameAnimateData() {
@@ -173,41 +181,44 @@ class PixiApp {
     // const { width: stageWidth, height: stageHeight } = this.app.renderer
     let loader = new Loader()
     loader
-      .add('circle', require('./circle.json'))
+      .add('circle', require('./circle.png'))
       .add(res)
       .load((loader, resources) => {
-        utils.clearTextureCache()
-        console.log(123, resources)
-        this.createTitle(resources)
-        let container = new Container()
-        let distance = 0
-        this.props.forEach((item, idx) => {
-          const bubble = this.createBubble(resources, item)
-          bubble.scale.set(0.5)
-          const W = bubble.width + GAP
-          bubble.x = W * idx
-          container.addChild(bubble)
-          distance += W
-          // console.log(bubble.x)
-          // console.log(container.width, container.x)
+        if (!this.app) return
+        const texture = loadedTexture(resources.circle)
+        const atlas = require('./circle.json')
+        // 加载失败时 PIXI 也可能给出 1 × 1 的占位纹理。
+        if (!texture || texture.width < atlas.meta.size.w || texture.height < atlas.meta.size.h) {
+          return this.showRewards(resources, GAP)
+        }
+        const sheet = new Spritesheet(texture.baseTexture, atlas)
+        sheet.parse(() => {
+          if (!this.app) return
+          resources.circle.spritesheet = sheet
+          this.showRewards(resources, GAP)
         })
-        this.app.stage.addChildAt(container, 0)
-        container.y = (height >> 1) - 70
-        container.x = (width - distance + GAP) / 2
       })
   }
-  centerChildren(parent, child) {
-    // child.anchor.set(0.5)
-    child.x = (parent.width - child.width) / 2
-    child.y = (parent.height - child.height) / 2
-    parent.addChild(child)
+  showRewards(resources, GAP) {
+    this.createTitle(resources)
+    const container = new Container()
+    const step = 144 + GAP
+    const totalWidth = step * this.props.length - GAP
+    const scale = Math.min(0.5, (width - 32) / totalWidth)
+    this.props.forEach((item, idx) => {
+      const bubble = this.createBubble(resources, item)
+      bubble.x = step * idx
+      container.addChild(bubble)
+    })
+    container.scale.set(scale)
+    container.x = (width - totalWidth * scale) / 2
+    container.y = height / 2 - 70
+    this.app.stage.addChildAt(container, 0)
   }
   createHalo(resources, name = 'circle') {
-    console.log(resources['circle'])
-    let sheet = resources[name].spritesheet
-    console.log(sheet)
-    let movieClip = new AnimatedSprite(sheet.animations[name])
-    this.app.stage.addChild(movieClip)
+    const frames = resources[name]?.spritesheet?.animations[name]
+    if (!frames?.length) return
+    const movieClip = new AnimatedSprite(frames)
     movieClip.play()
     movieClip.loop = false
     movieClip.scale.set(2)

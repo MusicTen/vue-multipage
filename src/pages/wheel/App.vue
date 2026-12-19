@@ -16,19 +16,15 @@
             <!-- <p>{{ item.text }}</p> -->
           </div>
         </li>
-        <img class="start" @click="startRoll" src="~@/assets/img/wheel/start.png" alt />
+        <img class="start" @click="startLottery" src="~@/assets/img/wheel/start.png" alt />
       </ul>
     </div>
     <div class="rule">
       <img src="~@/assets/img/wheel/rule.png" alt="" />
       <ul>
-        <li>
-          1、活动期间邀请1人获得3次机会、邀请5人获得15次机会、邀请10人获得30次机会、邀请30人获得90次机会、邀请50人获得150次机会；
-        </li>
-        <li>2、邀请的好友成功激活1人加3次机会、成功激活5人加15次机会、成功激活30人加90次机会；</li>
-        <li>3、还有更多神秘大奖需邀请并激活100人以上才可获得；</li>
-        <li>4、活动期间入喉发现账户出现违规行为，奖一律封号金币清零处理；</li>
-        <li>5、活动中有任何疑问可咨询此<span>QQ号：3231689370</span></li>
+        <li>1、点击开始按钮，体验随机抽奖动画。</li>
+        <li>2、每轮结束后可继续游戏，无需邀请好友。</li>
+        <li>3、奖品与任务均为演示内容，不会发放奖励。</li>
       </ul>
     </div>
     <div class="mask" @touchmove.prevent v-if="isShowPop">
@@ -36,17 +32,16 @@
         <div class="pop">
           <img class="close" @click="close" src="~@/assets/img/wheel/close.png" alt />
           <ul class="task">
-            <li v-for="(v, i) in task" :key="i">
-              <h5>邀请{{ v.lv }}人</h5>
-              <span>+{{ v.lv * 3 }}</span>
-              <button :class="{ disable: v.status == 1, receive: v.status == 2 }">{{ btnStatus[v.status] }}</button>
+            <li v-for="level in task" :key="level">
+              <h5>邀请{{ level }}人</h5>
+              <span>+{{ level * 3 }}</span>
+              <button disabled class="disable">仅演示</button>
             </li>
           </ul>
-          <h4>如何获得更多抽奖机会</h4>
+          <h4>邀请任务示例</h4>
           <ul class="explain">
-            <li>1、邀请的好友成功激活1人+3次</li>
-            <li>2、邀请的好友成功激活5人+15次</li>
-            <li>3、邀请的好友成功激活30人+90次</li>
+            <li>此处仅展示任务样式，不需要邀请好友。</li>
+            <li>关闭弹窗即可继续体验抽奖。</li>
           </ul>
         </div>
       </div>
@@ -60,8 +55,8 @@
           <img src="~@/assets/img/wheel/bubble2.png" alt />
           <img src="~@/assets/img/wheel/close.png" alt />
         </div>
-        <h5>获得奖励猪肉铺*2</h5>
-        <p>添加客服QQ领取：36556555</p>
+        <h5>{{ list[index].text }}</h5>
+        <p>仅供演示，不发放实物或奖励</p>
         <button @click="goon">继续游戏</button>
       </div>
     </div>
@@ -74,12 +69,12 @@ export default {
   data() {
     return {
       dataArr: [
-        '您还有未激活的好友抽奖机会待领取哦！',
-        '激活的好友数量越多额外获得的抽奖机会也会增加!',
-        '您还有任务抽奖机会待领取哦！',
-        '您还有未激活的好友抽奖机会待领取哦！',
-        '激活的好友数量越多额外获得的抽奖机会也会增加!',
-        '您还有任务抽奖机会待领取哦！'
+        '点击开始按钮，体验抽奖动画！',
+        '本页仅供演示，不发放实物或奖励。',
+        '无需邀请好友，可以重复体验。',
+        '点击开始按钮，体验抽奖动画！',
+        '本页仅供演示，不发放实物或奖励。',
+        '无需邀请好友，可以重复体验。'
       ],
       isStart: 1,
       score: 10, //消耗积分
@@ -107,14 +102,7 @@ export default {
       click: true,
       showToast: false, //显示中奖弹窗
       isShow: true,
-      task: [
-        { lv: 1, status: 1 },
-        { lv: 5, status: 2 },
-        { lv: 10, status: 0 },
-        { lv: 30, status: 0 },
-        { lv: 50, status: 0 }
-      ],
-      btnStatus: ['去领取', '已领取', '点击领取'],
+      task: [1, 5, 10, 30, 50],
       isShowPop: false,
       isShowReward: false
     }
@@ -144,12 +132,7 @@ export default {
         if (this.times < this.cycle) {
           this.speed -= 10 // 加快转动速度
         } else if (this.times === this.cycle) {
-          const index = Math.floor(Math.random() * 12 + 1) // 随机获得一个中奖位置
-          // console.log(index)
-          this.prize = index //中奖位置,可由后台返回
-          if (this.prize > 11) {
-            this.prize = 11
-          }
+          this.prize = Math.floor(Math.random() * this.count)
         } else if (
           this.times > this.cycle + 10 &&
           ((this.prize === 0 && this.index === 11) || this.prize === this.index + 1)

@@ -201,20 +201,7 @@ export default {
       ten: 0,
       tenRes: [],
       isShowJelly: -1,
-      giftbag: [
-        // {
-        //   id: 'gold',
-        //   num: 30
-        // },
-        {
-          id: 2,
-          num: 1
-        },
-        // {
-        //   id: 103,
-        //   num: 1
-        // }
-      ],
+      giftbag: [],
       isShowFree: false,
       isShowTen: false,
       is_adv: true,
@@ -247,15 +234,26 @@ export default {
       this.playMusic(0)
       this.startRotate()
     }, 1500),
+    recordPrize(item) {
+      const { id, num } = item.type === 'prop' ? item.prop[0] : { id: item.type, num: item[item.type] }
+      const reward = this.giftbag.find(entry => entry.id === id)
+      if (reward) {
+        reward.num += num
+      } else {
+        this.giftbag.push({ id, num, label: this.words[id] || String(id) })
+      }
+    },
     // 单抽
     startRotate() {
       this.curIdx = -1
       const { wheelDeg, prizeListOrigin } = this
+      this.giftbag = []
       this.rolling = true
       const random = Math.floor(Math.random() * prizeListOrigin.length)
       this.wheelDeg = wheelDeg - (wheelDeg % 360) + 4 * 360 + (360 - (360 / prizeListOrigin.length) * random)
       let timer1 = setTimeout(() => {
         this.playMusic(1)
+        this.recordPrize(prizeListOrigin[random])
         this.curIdx = random
         this.isShowJelly = random
         clearTimeout(timer1)
@@ -273,6 +271,7 @@ export default {
       if (this.continuous_draw_surplus_times < 1) return console.log('今日3次五连抽机会已用完')
       if (!this.click || this.rolling) return console.log('正在抽奖哦')
       this.click = false
+      this.giftbag = []
       this.startRoll()
     }, 2000),
     // 5连抽转动
@@ -284,6 +283,7 @@ export default {
       if (this.times > this.cycle + 5 && this.prize === this.curIdx) {
         clearTimeout(this.timer) // 清除转动定时器，停止转动
         console.log('结果：', this.prize)
+        this.recordPrize(this.prizeListOrigin[this.prize])
         this.prizeListOrigin[this.prize].has++
         this.isShowJelly = this.prize
         this.prize = -1
@@ -375,7 +375,8 @@ export default {
       if (this.isHou) return
       if (!this.audio) this.audio = new Audio()
       this.audio.src = music[index]
-      this.audio.play()
+      // 浏览器可能拒绝自动播放，切换音效也会取消上一次播放。
+      this.audio.play().catch(() => {})
     }
   },
   watch: {

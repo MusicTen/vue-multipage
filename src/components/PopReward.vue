@@ -1,10 +1,10 @@
 <template>
-  <div class="mask">
+  <div class="mask" role="dialog" aria-label="模拟抽奖结果">
     <div class="pop">
-      <img class="top-close" src="~@/assets/img/turntable/gift-close.png" alt @click="close" />
+      <img class="top-close" src="~@/assets/img/turntable/gift-close.png" alt="关闭" @click="close" />
       <div class="confirm" @click="confirm"></div>
     </div>
-    <div class="canvas" ref="canvas"></div>
+    <div class="canvas" role="img" :aria-label="rewardSummary" ref="canvas"></div>
   </div>
 </template>
 
@@ -18,14 +18,13 @@ export default {
       default: () => []
     }
   },
-  data() {
-    return {
-      app: null
+  computed: {
+    rewardSummary() {
+      return this.giftbag.map(({ label, num }) => `${label} × ${num}`).join('、')
     }
   },
   mounted() {
     let pixiApp = new PixiApp(this.giftbag)
-    console.log(this.giftbag)
     this.$refs.canvas.appendChild(pixiApp.app.view)
     this.app = pixiApp
   },
@@ -62,31 +61,14 @@ export default {
     z-index: -1;
   }
   .pop {
-    width: 7.5rem;
-    height: 7.3rem;
-    padding: 0.7rem 0.5rem 0.4rem;
-    // background: url('~@/assets/img/contest/bg-pop.png') no-repeat center center;
-    background-size: 100% 100%;
-    box-sizing: border-box;
-    text-align: center;
     position: absolute;
-    top: 50%;
-    left: 50%;
-    margin-top: -0.3rem;
-    transform: translate(-50%, -50%);
-    .title {
-      width: 6.45rem;
-      height: 1.27rem;
-      position: absolute;
-      top: -0.2rem;
-      left: 50%;
-      transform: translateX(-50%);
-    }
+    inset: 0;
+    z-index: 1;
     .top-close {
       width: 0.42rem;
       height: 0.42rem;
       position: absolute;
-      top: -1.3rem;
+      top: max(12px, calc(50% - 5.25rem));
       right: 0.16rem;
     }
     .confirm {
@@ -94,7 +76,7 @@ export default {
       height: 1.2rem;
       position: absolute;
       left: 50%;
-      top: calc(50% + 2.16rem);
+      top: min(calc(50% + 1.86rem), calc(100% - 1.4rem));
       transform: translateX(-50%);
       background: url('~@/assets/img/turntable/text5.png') no-repeat center 0.36rem,
         url('~@/assets/img/turntable/btn_pink2.png') no-repeat;
@@ -103,6 +85,7 @@ export default {
   }
 }
 .canvas {
+  pointer-events: none;
   width: 100%;
   height: 100%;
 }

@@ -7,7 +7,7 @@
         <p>{{ countdown }}</p>
       </div>
       <div class="work" ref="refbox"></div>
-      <div class="loading">
+      <div class="loading" v-if="isLoad">
         <img src="@/assets/img/work/pig.png" alt /><br />
         正在生成场景...
       </div>
@@ -47,7 +47,7 @@
                 可赚<span>{{ v.reward_value | Format }}{{ v.reward_type > 1 ? '福气值' : '猪币' }}</span>
               </p>
             </div>
-            <button @click="work(i)" :class="v.status < 2 ? 'disable' : v.status > 2 ? 'receive' : 'working'">
+            <button :disabled="isLoad || isWorking" @click="work(i)" :class="v.status < 2 ? 'disable' : v.status > 2 ? 'receive' : 'working'">
               {{ btn[v.status] }}
             </button>
           </li>
@@ -62,7 +62,7 @@
           <span>{{ curCion }}</span
           >猪币
         </p>
-        <div @click="go">继续打工赚钱</div>
+        <div @click="go">{{ canOpenStore ? '继续打工赚钱' : '返回任务列表' }}</div>
       </div>
       <img src="@/assets/img/work/btn_close.png" @click="close" class="close" alt />
     </div>
@@ -81,7 +81,7 @@ export default {
       lt: null,
       openid: null,
       isWorking: false,
-      level: 0,
+      canOpenStore: !!window.playableSDK && typeof window.playableSDK.openAppStore === 'function',
       totalCoin: 0,
       workicon: [
         require('@/assets/img/work/task1.png'),
@@ -129,8 +129,6 @@ export default {
       ],
       rewardList: [],
       currentWork: {},
-      Bg: null,
-      Fg: null,
       isSwing: true,
       btn: ['已完成', '打工中', '去打工', '领奖励'],
       color: ['#C0E6F2', '#ACE3CD', '#939393', '#C8C8C8', '#C4E3F2', '#4BAA2A', '#F4F4F4'],
@@ -171,22 +169,20 @@ export default {
   },
   methods: {
     init() {
-      this.level = 1
+      this.scenes = {}
       this.totalCoin = 10000
       this.getWidth()
-      this.getWork()
       this.work(0)
     },
-    async getWork() {
-      await this.getResources(0)
-      this.createWorking(0)
+    getWork() {
+      return this.updateWorking(0)
     },
     getWidth() {
       let { innerWidth } = window
       if (innerWidth > 0 && !localStorage.getItem('innerWidth')) {
         localStorage.setItem('innerWidth', innerWidth)
       }
-      this.width = innerWidth < 1 ? localStorage.getItem('innerWidth') : innerWidth
+      this.width = Math.min(750, innerWidth || localStorage.getItem('innerWidth'))
     },
     createScense() {
       // 屏幕的设备像素比
@@ -207,35 +203,34 @@ export default {
       app.stage.interactive = true
       return app
     },
-    getResources(type) {
+    async getResources(type) {
+      if (this.scenes[type]) return this.scenes[type]
       this.isLoad = true
-      const loader = PIXI.Loader.shared
-      let FgJson = `./json/${this.json[type][0]}.json`
-      let BgJson = `./json/${this.json[type][1]}.json`
-      let pigPng = `https://static.qmpig8.com/pig/img/pig_${this.level}.png`
-      let jsonArr = PIXI.Loader.shared.resources[pigPng] ? [FgJson, BgJson] : [FgJson, BgJson, pigPng]
-      return new Promise(resolve => {
-        if (PIXI.Loader.shared.resources[FgJson]) {
-          this.isLoad = false
-          resolve()
-        }
-        loader.add(jsonArr).load(() => {
-          this.isLoad = false
-          resolve()
-        })
+      const names = this.json[type]
+      const paths = names.map(name => `./json/${name}.json`)
+      const resources = await new Promise(resolve => {
+        new PIXI.Loader().add(paths).load((loader, resources) => resolve(resources))
       })
+      this.isLoad = false
+      const frames = paths.map((path, i) => {
+        const sheet = resources[path].spritesheet
+        return sheet && sheet.animations[names[i]]
+      })
+      if (!frames.every(list => list && list.length)) return
+      this.scenes[type] = frames
+      return frames
     },
-    createWorking(type) {
+    createWorking(type, frames) {
       let app = this.createScense()
-      this.Bg = this.drawAnimatedSprite(this.json[type][1]) // 绘制背景
-      this.Fg = this.drawAnimatedSprite(this.json[type][0]) // 绘制前景
+      this.Bg = this.drawAnimatedSprite(frames[1]) // 绘制背景
+      this.Fg = this.drawAnimatedSprite(frames[0]) // 绘制前景
       this.Bg.animationSpeed = 0.2
       this.Fg.animationSpeed = 0.2
       this.Bg.play()
       this.Fg.play()
       this.Fg.visible = type !== 5
       this.isWorking = type !== 5
-      let pig = this.drawPig(this.level) // 绘制猪
+      let pig = this.drawPig() // 绘制猪
       let shadow = this.drawShadow()
       app.ticker.add(() => {
         pig.rotation += 0.002 * Math.pow(-1, this.isSwing + 1)
@@ -249,8 +244,8 @@ export default {
       app.stage.addChild(this.Fg)
       this.curIdx = type
     },
-    drawPig(level) {
-      let pig = new Sprite(PIXI.Loader.shared.resources[`https://static.qmpig8.com/pig/img/pig_${level}.png`].texture)
+    drawPig() {
+      let pig = Sprite.from(require('@/assets/img/work/pig.png'))
       pig.width = 190
       pig.height = 190
       pig.anchor.set(0.5, 0.5)
@@ -259,9 +254,8 @@ export default {
       pig.rotation = 0
       return pig
     },
-    drawAnimatedSprite(type) {
-      let sheet = PIXI.Loader.shared.resources[`./json/${type}.json`].spritesheet
-      let animatedSprite = new PIXI.AnimatedSprite(sheet.animations[type])
+    drawAnimatedSprite(frames) {
+      let animatedSprite = new PIXI.AnimatedSprite(frames)
       animatedSprite.width = this.width
       animatedSprite.height = (this.width / 750) * 690
       return animatedSprite
@@ -274,10 +268,11 @@ export default {
       return ellipse
     },
     async work(i) {
-      if (this.isWorking) {
+      if (this.isWorking || this.isLoad) {
         return
       }
       if (this.workList[i].status === 3) {
+        this.workList[i].status = 2
         this.curCion = this.workList[i].reward_value
         this.isShowPop = 1
         return
@@ -285,7 +280,13 @@ export default {
       this.isWorking = true
       this.workList[i].status = 1
       this.busyOrFree = this.workList[i].name
-      this.updateWorking(i)
+      await this.updateWorking(i)
+      if (!this.scenes[i]) {
+        this.isWorking = false
+        this.workList[i].status = 2
+        this.busyOrFree = '场景加载失败，请重试'
+        return
+      }
       this.updateTime()
     },
     updateTime() {
@@ -303,11 +304,11 @@ export default {
     },
     async updateWorking(type) {
       if (this.isLoad) return
-      await this.getResources(type)
-      this.Fg.textures =
-        PIXI.Loader.shared.resources[`./json/${this.json[type][0]}.json`].spritesheet.animations[this.json[type][0]]
-      this.Bg.textures =
-        PIXI.Loader.shared.resources[`./json/${this.json[type][1]}.json`].spritesheet.animations[this.json[type][1]]
+      const frames = await this.getResources(type)
+      if (!frames) return
+      if (!this.Fg) return this.createWorking(type, frames)
+      this.Fg.textures = frames[0]
+      this.Bg.textures = frames[1]
       this.Fg.play()
       this.Bg.play()
       this.Fg.visible = type !== 5
@@ -328,7 +329,10 @@ export default {
       clearInterval(this.timer)
     },
     go() {
-      window.playableSDK.openAppStore()
+      if (this.canOpenStore) {
+        return window.playableSDK.openAppStore()
+      }
+      this.close()
     },
     close() {
       this.isShowPop = 0

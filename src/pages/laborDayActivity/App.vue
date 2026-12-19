@@ -84,6 +84,8 @@
           <div class="bmWordIcon center"></div>
         </div>
       </div>
+      <p class="notice" role="status">{{ modalTxt }}</p>
+      <button class="back" @click.stop="returnList">返回活动列表</button>
     </div>
     <lotteryPop v-if="isShowLotteryPop" :isShowLotteryPop.sync="isShowLotteryPop" @ShowRewardRes="ShowRewardRes" />
     <signInModal v-if="isSignInModal" :isSignInModal.sync="isSignInModal"></signInModal>
@@ -182,7 +184,9 @@ export default {
     }
   },
   methods: {
-    bmEvent() {},
+    bmEvent() {
+      this.modalTxt = '仅供演示，未提交报名'
+    },
     goDetail(v, i) {
       if (v.status == -3) {
         this.isShowLotteryPop = 1
@@ -215,6 +219,7 @@ export default {
       this.showOptionFu()
     },
     returnList() {
+      this.modalTxt = ''
       this.showBm = false
       this.signUpClass = true
       this.secondClass = false
@@ -240,4 +245,11 @@ export default {
 <style lang="less" scoped>
 @import '../../style/reset.css';
 @import '../../style/laborDayActivity.less';
+.notice,
+.back {
+  display: block;
+  margin: 0.16rem auto;
+  text-align: center;
+  font-size: 0.28rem;
+}
 </style>
